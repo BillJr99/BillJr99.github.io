@@ -68,10 +68,6 @@ Several of these checks now run when code is committed rather than just before a
 
 Integrating many fix branches into a release had been a long job for one paid agent.  A merge queue, `bill-merge-queue`, now does it as a script.  It takes one reviewed branch at a time, merges it in a fresh clone, runs the project's tests in a throwaway container, and pushes the integration branch only when the tests pass.  A conflict or a failing test pushes nothing and writes a note on the card.  It refuses to push to the main branch unless a repository opts in, and it can never force a push or delete a branch.
 
-## Limiting work in progress
-
-With the reminders and the board, an agent could start every job it owned and finish none of them; at one point my own coordinator had twelve cards in progress.  Each agent now keeps at most four cards in progress, and the board tool refuses a fifth.  A card that is waiting on a build, a test run or another non-model job moves to "blocked" with a note naming the job, which frees its slot, and the agent takes another card only when a quick check of processor load, memory and disk says there is room.  When the job finishes, the card returns to "in progress" regardless of the limit.
-
 ## Resources
 
 - [Herding Agents](/posts/2026/10/herdr-multiagent-mcpproxy/), on running many agents under Herdr
