@@ -1,5 +1,5 @@
 ---
-title: 'Borrowing Compute: Jetstream2, GitHub Codespaces and Actions, and Google Colab Alongside My Own Machines'
+title: 'Cloud Compute for Agents: Jetstream2, GitHub Codespaces and Actions, and Google Colab Alongside My Own Machines'
 date: 2026-12-12
 permalink: /posts/2026/12/cloud-compute-for-agents/
 tags:
@@ -71,11 +71,17 @@ I changed mcpproxy in three ways, all described in [Part 3.1 of its README](http
 - **A launcher.**  The image includes a small launcher that runs colab-mcp unchanged except for three things: the WebSocket listens on a fixed port (8766 by default), it never tries to open a browser, and an added tool returns the Colab URL so the agent can hand it to me.  The origin check, the token check and the one-connection limit stay as Google wrote them.
 - **Networking.**  The container publishes port 8766 on the host's loopback interface only, never on the local network.  When the browser runs on a different computer, an SSH tunnel (`ssh -N -L 8766:127.0.0.1:8766 ...`) forwards the port, because the Colab page connects to `localhost` on the port named in its URL.
 
-A session then runs as follows: I start the tunnel, the agent gives me the URL, I open it in a browser signed in to Google, and the agent's next call returns once the page has connected and the notebook tools appear.  When the work is done, I disconnect and delete the runtime, close the tab and stop the tunnel.
+With the tunnel, a session runs as follows: I start the tunnel, the agent gives me the URL, I open it in a browser signed in to Google, and the agent's next call returns once the page has connected and the notebook tools appear.  When the work is done, I disconnect and delete the runtime, close the tab and stop the tunnel.
+
+### A browser next to mcpproxy instead of a tunnel
+
+The tunnel asks something of me every session: start the tunnel, open a URL and keep the tab open.  The alternative is to run the browser beside mcpproxy.  A Chromium container shares mcpproxy's network namespace, so the Colab page in that browser reaches colab-mcp's WebSocket as `localhost`, and no tunnel is needed.  I sign in to Google once, through the container's web desktop page.  After that, the launcher opens the Colab URL in that browser over the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/), so a session needs no action from me, and new notebooks start from a template that requests a T4 GPU.
+
+A second browser container, with an empty profile that is never signed in to anything, serves the agents' general browsing through [Playwright's MCP server](https://github.com/microsoft/playwright-mcp), which connects to it over the same protocol.  I can watch or take over either browser through its web desktop page.  Because the signed-in profile holds a live Google session, I treat it like a secret, and the agents' browser tool never connects to the signed-in browser.  Colab compute stays within what my plan includes, and I never buy more.
 
 The same rules apply here as everywhere else.  Colab work is public only: no student data, no private notes, no secrets in cells, and no Google Drive mounted in the session, since anything run in the notebook runs on Google's machines under my account.  Use stays within what my Google plan already includes, one session runs at a time, and colab-mcp is pinned to a released version whose changes I read before any upgrade.
 
-This part is new and still being rolled out.  The mcpproxy change has unit tests and passed CI, and an end-to-end test confirmed that the launcher refuses a wrong origin and a wrong token, that the notebook tools appear after the connection, and that a call to run a cell goes through.  That test used a stand-in page that speaks the same protocol as Colab, not the real Colab page, so the next step is a first session against a real notebook.  I expect to use it for small machine learning experiments, transcription of public audio, and testing public course notebooks.
+This part is new and still being rolled out.  The mcpproxy change has unit tests and passed CI, and an end-to-end test confirmed that the launcher refuses a wrong origin and a wrong token, that the notebook tools appear after the connection, and that a call to run a cell goes through.  That test used a stand-in page that speaks the same protocol as Colab.  The tunnel path has since run against the real Colab page, on both a CPU runtime and a T4 GPU.  The browser container path is in an [open pull request](https://github.com/BillJr99/mcpproxy/pull/49) and is being tested now.  I expect to use it for small machine learning experiments, transcription of public audio, and testing public course notebooks.
 
 ## Resources
 
@@ -85,5 +91,6 @@ This part is new and still being rolled out.  The mcpproxy change has unit tests
 - [About billing for GitHub Actions](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions), including free minutes for public repositories
 - [googlecolab/colab-mcp](https://github.com/googlecolab/colab-mcp), Google's MCP server for Colab
 - [BillJr99/mcpproxy](https://github.com/BillJr99/mcpproxy), especially [Part 3.1 of the README](https://github.com/BillJr99/mcpproxy#part-31-servers-that-add-tools-while-running-google-colab)
+- [Playwright MCP server](https://github.com/microsoft/playwright-mcp), used for the agents' own browser
 - [BillJr99/llmproxy](https://github.com/BillJr99/llmproxy), the model gateway
 - [Giving Every Student Their Own VM](/posts/2026/10/jetstream2-classroom-vms/), on Jetstream2 classroom provisioning
