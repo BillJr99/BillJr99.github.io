@@ -13,14 +13,14 @@ tags:
  - mcpproxy
 ---
 
-In [Running a Team of Coding Agents](/posts/2026/11/agent-team-board-containers/) and [Rules, Reminders, and Scripted Checks for a Team of Coding Agents](/posts/2026/11/agent-team-rules-and-checks/), I described agents that run on one small always-on server and send their builds and tests to a second computer, where each job runs in a throwaway container.  That second computer runs only a couple of container jobs at a time, and as the number of agents grew, finished work began to wait in line for a test run.  More hardware was one option.  However, most of the waiting came in bursts, and several services I already have access to offer compute that costs nothing within their free or included tiers.  This post describes how I now use four of them alongside my own machines: GitHub Actions for public repositories, GitHub Codespaces as overflow build capacity, the Jetstream2 research cloud for academic work, and Google Colab, reached through an MCP server, for notebook and GPU work.
+In [Running a Team of Coding Agents](/posts/2026/11/agent-team-board-containers/) and [Rules, Reminders, and Scripted Checks for a Team of Coding Agents](/posts/2026/11/agent-team-rules-and-checks/), I described agents that run on one small always-on server and send their builds and tests to a second computer, where each job runs in a throwaway container.  That second computer runs only a couple of container jobs at a time, and as the number of agents grew, finished work began to wait in line for a test run.  More hardware was one option.  However, most of the waiting came in bursts, and several services I already have access to offer compute that costs nothing within their free or included tiers.  This post describes how I now use five of them alongside my own machines: GitHub Actions for public repositories, GitHub Codespaces as overflow build capacity, a small Oracle Cloud Always Free virtual machine for light jobs, the Jetstream2 research cloud for academic work, and Google Colab, reached through an MCP server, for notebook and GPU work.
 
 ## Three rules for every outside service
 
 The same three rules govern every service below.
 
 1. **Staying within my Subscription Limits:**  I use what is free, then what my existing plans already include, and nothing beyond that.  Where a service offers a spending limit, I set it to zero, so running out of an allowance stops the work instead of producing a bill.  The tools also track their own use and stop well before the limit, so the zero limit is only a backstop.
-2. **Data Privacy:**  Public code and public tasks may go to any of these services.  Private repositories, signing keys and secrets never leave my own machines, and student data never goes to any of them.  Each service gets only the class of work its terms and my own rules allow.
+2. **Data Privacy:**  Public code and public tasks may go to any of these services.  Private code goes only where I have allowed it, such as my own GitHub codespaces; signing keys and secrets never leave my own machines; and student data never goes to any of them.  Each service gets only the class of work its terms and my own rules allow.
 3. **Elastic Capacity:**  Instead of a fixed number of machines or jobs, each tool starts more work while the measured use stays under a target and slows down when it runs ahead.  A hard stop applies only near the limit itself.
 
 ## GitHub Actions for public repositories
@@ -46,6 +46,14 @@ I added a dev container to that project that builds the same image my own test g
 The order for any build is therefore: Actions first for public repositories, then a free slot on my own build computer, and then a codespace.  There is no fixed cap on the number of codespaces.  A new one starts while the projected use for the month stays under 95 percent of the allowance; if the month is running ahead of a straight line through the allowance, at most two run at once until the line catches up.  Release signing for every project stays on my own machines, and no secret, key or token ever goes into a codespace.
 
 The first attempt failed with "failed to start SSH server," because a dev container needs the [`sshd` feature](https://github.com/devcontainers/features/tree/main/src/sshd) for `gh codespace ssh` to work.  After adding it, each test gate took about fifteen minutes from start to stop and produced the same verdict it produces on my own computer: one real test failure on one branch and clean passes on the rest.  Two codespaces running in parallel cleared five waiting branches and one pull request in about an hour, work that had been sitting in the queue.
+
+## An Oracle Cloud Always Free virtual machine for light jobs
+
+[Oracle Cloud's Always Free tier](https://www.oracle.com/cloud/free/) includes a small virtual machine that costs nothing to keep running, and I set one up as an extra host for light, public work.  It has two virtual CPUs and about 1 GB of memory, so it cannot run a Gradle build or a large test suite.  However, it handles short jobs well: link checks, leak scans, linters, Python unit tests and small scripted jobs on public repositories.  It also keeps a mirror of each of my public repositories, as a second copy in case one is lost.
+
+Because the machine is so small, I added a swap file and a monitor that stops a runaway process before memory runs out, so one oversized test cannot freeze the host.  It accepts only key-based SSH logins and installs security updates on its own.  A job reaches it much as it reaches a codespace: the tracked files of one worktree are copied over, the command runs under a time limit, the output comes back, and the copy is removed.  The nightly link check of my course websites and the nightly leak scan of my public repositories run there when it has capacity and move to my build computer when it does not.
+
+The order for builds does not change: Actions, then my own build computer, then a codespace.  This machine takes light jobs when those are busy, and nothing on it is the only copy of anything.  No student data, confidential data, secrets, keys or tokens ever go to it.
 
 ## Jetstream2 for academic and research work
 
@@ -81,16 +89,17 @@ A second browser container, with an empty profile that is never signed in to any
 
 The same rules apply here as everywhere else.  Colab work is public only: no student data, no private notes, no secrets in cells, and no Google Drive mounted in the session, since anything run in the notebook runs on Google's machines under my account.  Use stays within what my Google plan already includes, one session runs at a time, and colab-mcp is pinned to a released version whose changes I read before any upgrade.
 
-This part is new and still being rolled out.  The mcpproxy change has unit tests and passed CI, and an end-to-end test confirmed that the launcher refuses a wrong origin and a wrong token, that the notebook tools appear after the connection, and that a call to run a cell goes through.  That test used a stand-in page that speaks the same protocol as Colab.  The tunnel path has since run against the real Colab page, on both a CPU runtime and a T4 GPU.  The browser container path is in an [open pull request](https://github.com/BillJr99/mcpproxy/pull/49) and is being tested now.  I expect to use it for small machine learning experiments, transcription of public audio, and testing public course notebooks.
+This part is new and still being rolled out.  The mcpproxy change has unit tests and passed CI, and an end-to-end test confirmed that the launcher refuses a wrong origin and a wrong token, that the notebook tools appear after the connection, and that a call to run a cell goes through.  That test used a stand-in page that speaks the same protocol as Colab.  The tunnel path has since run against the real Colab page, on both a CPU runtime and a T4 GPU.  The browser container path is described in [Part 3.1.1 of the mcpproxy README](https://github.com/BillJr99/mcpproxy#part-311-colab-without-an-ssh-tunnel-a-browser-container) and is being tested now.  I expect to use it for small machine learning experiments, transcription of public audio, and testing public course notebooks.
 
 ## Resources
 
 - [Jetstream2](https://jetstream-cloud.org/), its [inference service](https://docs.jetstream-cloud.org/inference-service/overview/) and [usage policies](https://docs.jetstream-cloud.org/general/policies/)
 - [ACCESS](https://access-ci.org/), which provides Jetstream2 allocations
+- [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/), including the Always Free virtual machines
 - [GitHub Codespaces documentation](https://docs.github.com/en/codespaces) and [dev containers](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers)
 - [About billing for GitHub Actions](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions), including free minutes for public repositories
 - [googlecolab/colab-mcp](https://github.com/googlecolab/colab-mcp), Google's MCP server for Colab
-- [BillJr99/mcpproxy](https://github.com/BillJr99/mcpproxy), especially [Part 3.1 of the README](https://github.com/BillJr99/mcpproxy#part-31-servers-that-add-tools-while-running-google-colab)
+- [BillJr99/mcpproxy](https://github.com/BillJr99/mcpproxy), especially Parts [3.1](https://github.com/BillJr99/mcpproxy#part-31-servers-that-add-tools-while-running-google-colab) and [3.1.1](https://github.com/BillJr99/mcpproxy#part-311-colab-without-an-ssh-tunnel-a-browser-container) of the README
 - [Playwright MCP server](https://github.com/microsoft/playwright-mcp), used for the agents' own browser
 - [BillJr99/llmproxy](https://github.com/BillJr99/llmproxy), the model gateway
 - [Giving Every Student Their Own VM](/posts/2026/10/jetstream2-classroom-vms/), on Jetstream2 classroom provisioning
