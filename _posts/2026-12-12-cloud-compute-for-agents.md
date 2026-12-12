@@ -1,5 +1,5 @@
 ---
-title: 'Cloud Compute for Agents: Jetstream2, GitHub Codespaces and Actions, and Google Colab Alongside My Own Machines'
+title: 'Cloud Compute for Agents'
 date: 2026-12-12
 permalink: /posts/2026/12/cloud-compute-for-agents/
 tags:
